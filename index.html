@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChurnSense — AI Retention Analyzer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', sans-serif; background: #F0F4F8; color: #1a1a2e; min-height: 100vh; }
+
+    header { background: #1B4F72; padding: 20px 24px; color: white; }
+    header h1 { font-size: 24px; font-weight: 700; }
+    header p { font-size: 13px; opacity: 0.8; margin-top: 4px; }
+
+    .mode-toggle { display: flex; gap: 10px; padding: 20px 24px 0; }
+    .mode-btn { padding: 10px 24px; border-radius: 30px; border: 2px solid #1B4F72; background: white; color: #1B4F72; font-size: 14px; font-weight: 500; cursor: pointer; transition: all .2s; }
+    .mode-btn.active { background: #1B4F72; color: white; }
+
+    .container { max-width: 900px; margin: 0 auto; padding: 20px 24px; }
+    .card { background: white; border-radius: 16px; padding: 24px; margin-bottom: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+    .card h2 { font-size: 16px; font-weight: 600; margin-bottom: 16px; color: #1B4F72; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 12px; font-weight: 500; color: #666; }
+    .form-group input, .form-group select {
+      padding: 10px 12px; border: 1.5px solid #E0E0E0; border-radius: 8px;
+      font-size: 14px; font-family: 'Inter', sans-serif; transition: border .2s;
+    }
+    .form-group input:focus, .form-group select:focus {
+      outline: none; border-color: #1B4F72;
+      box-shadow: 0 0 0 3px rgba(27,79,114,0.1);
+    }
+
+    .retention-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .retention-input { text-align: center; }
+    .retention-input label { font-size: 11px; font-weight: 600; color: #1B4F72; }
+    .retention-input input { text-align: center; font-weight: 600; }
+
+    .analyze-btn {
+      width: 100%; padding: 14px; background: linear-gradient(135deg, #1B4F72, #6C3483);
+      color: white; border: none; border-radius: 10px; font-size: 16px;
+      font-weight: 600; cursor: pointer; margin-top: 8px; transition: opacity .2s;
+    }
+    .analyze-btn:hover { opacity: 0.9; }
+    .analyze-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .health-score { text-align: center; padding: 24px; }
+    .score-circle {
+      width: 100px; height: 100px; border-radius: 50%; margin: 0 auto 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 32px; font-weight: 700; color: white;
+    }
+    .score-excellent { background: linear-gradient(135deg, #27AE60, #2ECC71); }
+    .score-good { background: linear-gradient(135deg, #F39C12, #F1C40F); }
+    .score-poor { background: linear-gradient(135deg, #E74C3C, #C0392B); }
+    .executive-summary { font-size: 15px; color: #333; font-style: italic; margin-top: 8px; }
+
+    .funnel-container { margin: 16px 0; }
+    .funnel-stage { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .funnel-label { font-size: 12px; font-weight: 500; width: 130px; flex-shrink: 0; }
+    .funnel-track { flex: 1; height: 28px; background: #F0F0F0; border-radius: 6px; overflow: hidden; position: relative; }
+    .funnel-fill { height: 100%; border-radius: 6px; display: flex; align-items: center; padding: 0 10px; transition: width 1s ease; }
+    .funnel-fill span { font-size: 11px; font-weight: 600; color: white; white-space: nowrap; }
+    .funnel-pct { font-size: 12px; font-weight: 600; width: 45px; text-align: right; flex-shrink: 0; }
+    .funnel-drop { font-size: 11px; color: #E74C3C; width: 80px; flex-shrink: 0; }
+
+    .above-bench { background: linear-gradient(90deg, #27AE60, #2ECC71); }
+    .at-bench { background: linear-gradient(90deg, #F39C12, #F1C40F); }
+    .below-bench { background: linear-gradient(90deg, #E74C3C, #C0392B); }
+
+    .root-causes { display: grid; gap: 12px; }
+    .cause-card { border: 1.5px solid #E8E8E8; border-radius: 10px; padding: 12px 16px; }
+    .cause-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .cause-title { font-size: 13px; font-weight: 600; }
+    .confidence-tag { font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: 500; }
+    .conf-high { background: #FDEDEC; color: #E74C3C; }
+    .conf-medium { background: #FEF9E7; color: #F39C12; }
+    .conf-low { background: #EAF4FB; color: #2980B9; }
+    .cause-note { font-size: 12px; color: #666; line-height: 1.6; }
+
+    .rec-list { display: grid; gap: 10px; }
+    .rec-card { border-left: 4px solid #1B4F72; padding: 12px 16px; background: #F8FBFF; border-radius: 0 10px 10px 0; }
+    .rec-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; gap: 8px; }
+    .rec-action { font-size: 13px; font-weight: 500; flex: 1; }
+    .rec-tags { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
+    .rec-tag { font-size: 10px; padding: 2px 6px; border-radius: 10px; font-weight: 500; }
+    .impact-high { background: #FDEDEC; color: #E74C3C; }
+    .impact-medium { background: #FEF9E7; color: #F39C12; }
+    .impact-low { background: #EAF4FB; color: #2980B9; }
+    .effort-low { background: #EAFAF1; color: #27AE60; }
+    .effort-medium { background: #FEF9E7; color: #F39C12; }
+    .effort-high { background: #FDEDEC; color: #E74C3C; }
+    .rec-lift { font-size: 12px; color: #27AE60; font-weight: 500; margin-top: 2px; }
+
+    .copy-btn {
+      padding: 10px 20px; background: #1B4F72; color: white;
+      border: none; border-radius: 8px; font-size: 13px;
+      font-weight: 500; cursor: pointer; margin-top: 12px;
+    }
+    .copy-btn:hover { opacity: 0.9; }
+
+    .loading { text-align: center; padding: 40px; color: #666; }
+    .loading-spinner { font-size: 32px; animation: spin 1s linear infinite; display: inline-block; margin-bottom: 12px; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    .hidden { display: none; }
+
+    .section-title { font-size: 13px; font-weight: 600; color: #1B4F72; margin-bottom: 10px; text-transform: uppercase; letter-spacing: .04em; }
+
+    @media (max-width: 600px) {
+      .retention-grid { grid-template-columns: repeat(3, 1fr); }
+      .funnel-label { width: 90px; font-size: 11px; }
+      .rec-tags { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🔍 ChurnSense</h1>
+  <p>AI-powered retention analyzer — diagnose drop-offs before users are gone</p>
+</header>
+
+<div class="mode-toggle">
+  <button class="mode-btn active" onclick="switchMode('app')">📱 Mobile App</button>
+  <button class="mode-btn" onclick="switchMode('university')">🎓 Student Admissions</button>
+</div>
+
+<div class="container">
+
+  <!-- APP MODE FORM -->
+  <div id="appForm" class="card">
+    <h2>📱 Mobile App Retention Data</h2>
+    <div class="form-grid" style="margin-bottom:16px;">
+      <div class="form-group">
+        <label>App Name</label>
+        <input type="text" id="appName" placeholder="e.g. DoorDash, Attentive">
+      </div>
+      <div class="form-group">
+        <label>App Category</label>
+        <select id="appCategory">
+          <option>Food Delivery</option>
+          <option>Fintech</option>
+          <option>Social</option>
+          <option>Productivity</option>
+          <option>Gaming</option>
+          <option>E-commerce</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Acquisition Channel</label>
+        <select id="appChannel">
+          <option>Paid Social</option>
+          <option>Organic</option>
+          <option>Referral</option>
+          <option>ASO</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Avg Session Length (sec)</label>
+        <input type="number" id="sessionLength" placeholder="e.g. 180">
+      </div>
+      <div class="form-group">
+        <label>Onboarding Steps</label>
+        <input type="number" id="onboardingSteps" placeholder="e.g. 5">
+      </div>
+      <div class="form-group">
+        <label>Biggest Drop-off Step #</label>
+        <input type="number" id="dropoffStep" placeholder="e.g. 3">
+      </div>
+    </div>
+    <div class="section-title">Retention % by Day</div>
+    <div class="retention-grid" style="margin-bottom:16px;">
+      <div class="retention-input form-group">
+        <label>Day 1 %</label>
+        <input type="number" id="d1" placeholder="e.g. 30">
+      </div>
+      <div class="retention-input form-group">
+        <label>Day 3 %</label>
+        <input type="number" id="d3" placeholder="e.g. 20">
+      </div>
+      <div class="retention-input form-group">
+        <label>Day 7 %</label>
+        <input type="number" id="d7" placeholder="e.g. 14">
+      </div>
+      <div class="retention-input form-group">
+        <label>Day 14 %</label>
+        <input type="number" id="d14" placeholder="e.g. 9">
+      </div>
+      <div class="retention-input form-group">
+        <label>Day 30 %</label>
+        <input type="number" id="d30" placeholder="e.g. 5">
+      </div>
+    </div>
+    <button class="analyze-btn" id="analyzeBtn" onclick="window.analyze()">🔍 Analyze Retention with AI</button>
+  </div>
+
+  <!-- UNIVERSITY MODE FORM -->
+  <div id="uniForm" class="card hidden">
+    <h2>🎓 Student Admissions Funnel Data</h2>
+    <div class="form-grid" style="margin-bottom:16px;">
+      <div class="form-group">
+        <label>University / Program Name</label>
+        <input type="text" id="uniName" placeholder="e.g. UT Dallas — MS Business Analytics">
+      </div>
+      <div class="form-group">
+        <label>Primary Competing Universities</label>
+        <input type="text" id="competitors" placeholder="e.g. UT Austin, Texas A&M">
+      </div>
+      <div class="form-group">
+        <label>Avg Scholarship Offered ($)</label>
+        <input type="number" id="scholarship" placeholder="e.g. 5000">
+      </div>
+      <div class="form-group">
+        <label>International Student %</label>
+        <input type="number" id="intlPct" placeholder="e.g. 35">
+      </div>
+    </div>
+    <div class="section-title">Admissions Funnel Numbers</div>
+    <div class="form-grid" style="margin-bottom:16px;">
+      <div class="form-group">
+        <label>Applications Received</label>
+        <input type="number" id="applications" placeholder="e.g. 10000">
+      </div>
+      <div class="form-group">
+        <label>Admitted</label>
+        <input type="number" id="admitted" placeholder="e.g. 4500">
+      </div>
+      <div class="form-group">
+        <label>Paid Deposit (Said Yes)</label>
+        <input type="number" id="deposits" placeholder="e.g. 1800">
+      </div>
+      <div class="form-group">
+        <label>Actually Enrolled</label>
+        <input type="number" id="enrolled" placeholder="e.g. 1200">
+      </div>
+      <div class="form-group">
+        <label>Completed Year 1</label>
+        <input type="number" id="year1" placeholder="e.g. 864">
+      </div>
+    </div>
+    <button class="analyze-btn" onclick="analyze()">🔍 Analyze Admissions with AI</button>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="loadingSection" class="card hidden">
+    <div class="loading">
+      <div class="loading-spinner">🔍</div>
+      <div style="font-size:16px;font-weight:500;">ChurnSense is analyzing...</div>
+      <div style="font-size:13px;color:#999;margin-top:6px;">Running AI diagnosis on your retention data</div>
+    </div>
+  </div>
+
+  <div id="resultsSection" class="hidden">
+
+    <!-- HEALTH SCORE -->
+    <div class="card">
+      <div class="health-score">
+        <div id="scoreCircle" class="score-circle score-poor">
+          <span id="scoreNum">0</span>
+        </div>
+        <div style="font-size:18px;font-weight:600;">Retention Health Score</div>
+        <div id="executiveSummary" class="executive-summary"></div>
+      </div>
+    </div>
+
+    <!-- FUNNEL VISUALIZATION -->
+    <div class="card">
+      <h2>📊 Retention Funnel vs Benchmarks</h2>
+      <div id="funnelChart" class="funnel-container"></div>
+    </div>
+
+    <!-- ROOT CAUSES -->
+    <div class="card">
+      <h2>🔬 Root Cause Analysis</h2>
+      <div id="biggestDropoff" style="font-size:13px;color:#E74C3C;font-weight:500;margin-bottom:12px;"></div>
+      <div id="rootCauses" class="root-causes"></div>
+    </div>
+
+    <!-- RECOMMENDATIONS -->
+    <div class="card">
+      <h2>💡 Intervention Playbook</h2>
+      <div id="recommendations" class="rec-list"></div>
+    </div>
+
+    <!-- SHARE REPORT -->
+    <div class="card">
+      <h2>📋 Shareable Report</h2>
+      <div id="reportText" style="font-size:13px;color:#444;line-height:1.8;white-space:pre-wrap;background:#F8F8F8;padding:16px;border-radius:8px;"></div>
+      <button class="copy-btn" onclick="copyReport()">📋 Copy Report for Notion/Confluence</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  let currentMode = 'app';
+  let lastAnalysis = null;
+  let lastInputData = null;
+
+  function switchMode(mode) {
+    currentMode = mode;
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    event.target.classList.add('active');
+    document.getElementById('appForm').classList.toggle('hidden', mode !== 'app');
+    document.getElementById('uniForm').classList.toggle('hidden', mode !== 'university');
+    document.getElementById('resultsSection').classList.add('hidden');
+  }
+
+  window.analyze = async function() {
+        let data = {};
+
+    if (currentMode === 'app') {
+      data = {
+        appName: document.getElementById('appName').value || 'My App',
+        category: document.getElementById('appCategory').value,
+        channel: document.getElementById('appChannel').value,
+        sessionLength: document.getElementById('sessionLength').value || 120,
+        onboardingSteps: document.getElementById('onboardingSteps').value || 5,
+        dropoffStep: document.getElementById('dropoffStep').value || 2,
+        d1: parseFloat(document.getElementById('d1').value) || 0,
+        d3: parseFloat(document.getElementById('d3').value) || 0,
+        d7: parseFloat(document.getElementById('d7').value) || 0,
+        d14: parseFloat(document.getElementById('d14').value) || 0,
+        d30: parseFloat(document.getElementById('d30').value) || 0,
+      };
+    } else {
+      data = {
+        universityName: document.getElementById('uniName').value || 'University',
+        competitors: document.getElementById('competitors').value || 'Other universities',
+        scholarship: document.getElementById('scholarship').value || 0,
+        internationalPct: document.getElementById('intlPct').value || 0,
+        applications: parseInt(document.getElementById('applications').value) || 0,
+        admitted: parseInt(document.getElementById('admitted').value) || 0,
+        deposits: parseInt(document.getElementById('deposits').value) || 0,
+        enrolled: parseInt(document.getElementById('enrolled').value) || 0,
+        year1: parseInt(document.getElementById('year1').value) || 0,
+      };
+    }
+
+    lastInputData = data;
+    document.getElementById('loadingSection').classList.remove('hidden');
+    document.getElementById('resultsSection').classList.add('hidden');
+    document.querySelectorAll('.analyze-btn').forEach(b => b.disabled = true);
+
+    try {
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: currentMode, data })
+      });
+
+      const result = await res.json();
+
+      if (result.success) {
+        lastAnalysis = result.analysis;
+        localStorage.setItem('lastAnalysis', JSON.stringify({ mode: currentMode, data, analysis: result.analysis }));
+        renderResults(result.analysis, data);
+      } else {
+        alert('Analysis failed: ' + result.error);
+      }
+    } catch (err) {
+      alert('Error: ' + err.message);
+    } finally {
+      document.getElementById('loadingSection').classList.add('hidden');
+      document.querySelectorAll('.analyze-btn').forEach(b => b.disabled = false);
+    }
+  }
+
+  function renderResults(analysis, data) {
+    // Health Score
+    const score = analysis.healthScore;
+    const circle = document.getElementById('scoreCircle');
+    circle.className = 'score-circle ' + (score >= 70 ? 'score-excellent' : score >= 45 ? 'score-good' : 'score-poor');
+    document.getElementById('scoreNum').textContent = score;
+    document.getElementById('executiveSummary').textContent = analysis.executiveSummary;
+
+    // Funnel
+    const funnelEl = document.getElementById('funnelChart');
+    const benchmarks = {
+      'Food Delivery': { d1: 35, d7: 18, d30: 8 },
+      'Fintech': { d1: 42, d7: 22, d30: 10 },
+      'Social': { d1: 40, d7: 20, d30: 9 },
+      'Productivity': { d1: 30, d7: 15, d30: 6 },
+      'Gaming': { d1: 38, d7: 16, d30: 7 },
+      'E-commerce': { d1: 32, d7: 14, d30: 5 }
+    };
+
+    if (currentMode === 'app') {
+      const bench = benchmarks[data.category] || benchmarks['Productivity'];
+      const stages = [
+        { label: 'Day 1', val: data.d1, bench: bench.d1 },
+        { label: 'Day 3', val: data.d3, bench: null },
+        { label: 'Day 7', val: data.d7, bench: bench.d7 },
+        { label: 'Day 14', val: data.d14, bench: null },
+        { label: 'Day 30', val: data.d30, bench: bench.d30 },
+      ];
+      funnelEl.innerHTML = stages.map((s, i) => {
+        const cls = s.bench ? (s.val >= s.bench ? 'above-bench' : s.val >= s.bench * 0.8 ? 'at-bench' : 'below-bench') : 'at-bench';
+        const drop = i > 0 ? Math.round(((stages[i-1].val - s.val) / stages[i-1].val) * 100) : 0;
+        return `<div class="funnel-stage">
+          <div class="funnel-label">${s.label}</div>
+          <div class="funnel-track">
+            <div class="funnel-fill ${cls}" style="width:${s.val}%">
+              <span>${s.val}%</span>
+            </div>
+          </div>
+          <div class="funnel-pct">${s.val}%</div>
+          <div class="funnel-drop">${i > 0 ? '▼ ' + drop + '%' : ''}</div>
+        </div>`;
+      }).join('');
+    } else {
+      const total = data.applications;
+      const stages = [
+        { label: 'Applications', val: data.applications, pct: 100 },
+        { label: 'Admitted', val: data.admitted, pct: Math.round(data.admitted/total*100) },
+        { label: 'Deposited', val: data.deposits, pct: Math.round(data.deposits/total*100) },
+        { label: 'Enrolled', val: data.enrolled, pct: Math.round(data.enrolled/total*100) },
+        { label: 'Year 1 Done', val: data.year1, pct: Math.round(data.year1/total*100) },
+      ];
+      funnelEl.innerHTML = stages.map((s, i) => {
+        const drop = i > 0 ? Math.round(((stages[i-1].val - s.val) / stages[i-1].val) * 100) : 0;
+        const cls = i === 0 ? 'above-bench' : drop < 20 ? 'above-bench' : drop < 40 ? 'at-bench' : 'below-bench';
+        return `<div class="funnel-stage">
+          <div class="funnel-label">${s.label}</div>
+          <div class="funnel-track">
+            <div class="funnel-fill ${cls}" style="width:${Math.max(s.pct, 3)}%">
+              <span>${s.val.toLocaleString()}</span>
+            </div>
+          </div>
+          <div class="funnel-pct">${s.pct}%</div>
+          <div class="funnel-drop">${i > 0 ? '▼ ' + drop + '%' : ''}</div>
+        </div>`;
+      }).join('');
+    }
+
+    // Biggest Dropoff
+    document.getElementById('biggestDropoff').textContent = '⚠️ ' + analysis.biggestDropoff;
+
+    // Root Causes
+    document.getElementById('rootCauses').innerHTML = analysis.rootCauses.map(c => `
+      <div class="cause-card">
+        <div class="cause-header">
+          <div class="cause-title">${c.cause}</div>
+          <span class="confidence-tag conf-${c.confidence.toLowerCase()}">${c.confidence} confidence</span>
+        </div>
+        <div class="cause-note">${c.explanation}</div>
+      </div>
+        `).join('');
+
+    // Recommendations
+    document.getElementById('recommendations').innerHTML = analysis.recommendations.map((r, i) => `
+      <div class="rec-card">
+        <div class="rec-header">
+          <div class="rec-action">${i+1}. ${r.action}</div>
+          <div class="rec-tags">
+            <span class="rec-tag impact-${r.impact.toLowerCase()}">${r.impact} impact</span>
+            <span class="rec-tag effort-${r.effort.toLowerCase()}">${r.effort} effort</span>
+          </div>
+        </div>
+        <div class="rec-lift">📈 ${r.expectedLift}</div>
+      </div>
+    `).join('');
+
+    // Report
+    const report = `CHURNSENSE RETENTION ANALYSIS REPORT
+=====================================
+Mode: ${currentMode === 'app' ? 'Mobile App' : 'Student Admissions'}
+Health Score: ${analysis.healthScore}/100
+
+EXECUTIVE SUMMARY
+${analysis.executiveSummary}
+
+BIGGEST DROP-OFF
+${analysis.biggestDropoff}
+
+ROOT CAUSES
+${analysis.rootCauses.map((c,i) => `${i+1}. ${c.cause} (${c.confidence} confidence)\n   ${c.explanation}`).join('\n\n')}
+
+INTERVENTION PLAYBOOK
+${analysis.recommendations.map((r,i) => `${i+1}. ${r.action}\n   Impact: ${r.impact} | Effort: ${r.effort} | Expected: ${r.expectedLift}`).join('\n\n')}
+
+Generated by ChurnSense — churnsense.vercel.app`;
+
+    document.getElementById('reportText').textContent = report;
+    document.getElementById('resultsSection').classList.remove('hidden');
+    document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function copyReport() {
+    const text = document.getElementById('reportText').textContent;
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.querySelector('.copy-btn');
+      btn.textContent = '✅ Copied!';
+      setTimeout(() => btn.textContent = '📋 Copy Report for Notion/Confluence', 2000);
+    });
+  }
+
+  // Load last analysis
+  const saved = localStorage.getItem('lastAnalysis');
+  if (saved) {
+    try {
+      const { mode, data, analysis } = JSON.parse(saved);
+      currentMode = mode;
+      lastAnalysis = analysis;
+      lastInputData = data;
+    } catch(e) {}
+  }
+</script>
+</body>
+</html>
